@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>魔法壁爐</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon.png"><meta name="theme-color" content="#0b0706">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0706;overflow:hidden;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#f4ead6;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body.run{cursor:none}body.panel{cursor:auto}
+#view{position:fixed;left:50%;top:50%;transform-origin:0 0}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 24px 9vh;border:0;width:100%;background:linear-gradient(transparent 55%,rgba(8,4,3,.88));color:inherit;font:inherit;text-align:center;transition:opacity .8s;cursor:pointer}
+#start.off{opacity:0;pointer-events:none}#start b{font-size:clamp(24px,5.4vw,52px);font-weight:600}#start span{margin-top:.5em;font-size:clamp(15px,2.5vw,24px);opacity:.82}
+#note{position:fixed;left:12px;bottom:10px;max-width:80vw;padding:6px 12px;border-radius:8px;background:rgba(10,6,5,.8);font-size:14px}#note:empty{display:none}
+#corner{position:fixed;right:0;top:0;width:110px;height:110px}
+#panel{position:fixed;inset:0;margin:auto;width:min(94vw,460px);height:fit-content;max-height:94vh;overflow:auto;padding:20px;border-radius:14px;background:#1d1512;border:1px solid #5a4330;font-size:16px;line-height:1.5}
+#panel[hidden]{display:none}#panel h2{margin:0 0 12px;font-size:21px}#panel canvas{width:100%;border-radius:8px;background:#000;display:block}#read{margin:10px 0;padding:8px 12px;border-radius:8px;background:#2b201a;white-space:pre-line;font-variant-numeric:tabular-nums}
+#panel label{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:46px}#panel input[type=range]{flex:1;max-width:210px;accent-color:#e7a23c}#panel select{max-width:220px;padding:8px;border-radius:8px;border:1px solid #6b513a;background:#2b201a;color:inherit;font:inherit}
+#btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}#btns button{min-height:48px;border:1px solid #7a5b3d;border-radius:10px;background:#34261d;color:inherit;font:inherit;cursor:pointer}#btns button.p{background:#e0a03a;border-color:#e0a03a;color:#241405;font-weight:600}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="corner"></div>
+<button id="start"><b>點一下，點燃壁爐</b><span>會進入全螢幕。沒有人點也會自動開始。</span></button>
+<div id="note" role="status"></div>
+<section id="panel" hidden aria-label="設定">
+  <h2>設定與測試</h2>
+  <canvas id="cam" width="640" height="360"></canvas>
+  <div id="read"></div>
+  <label>靠近門檻 <input id="threshold" type="range" min="0.03" max="0.5" step="0.01"></label>
+  <label>離開後延續秒數 <input id="linger" type="range" min="3" max="30" step="1"></label>
+  <label>鏡頭 <select id="camera"></select></label>
+  <label>鏡頭畫面旋轉 <select id="camRotate"><option value="0">不旋轉<option value="90">90°<option value="180">180°<option value="270">270°</select></label>
+  <label>壁爐畫面旋轉 <select id="rotate"><option value="0">不旋轉<option value="90">90°<option value="180">180°<option value="270">270°</select></label>
+  <div id="btns"><button id="tNear">試：有人靠近</button><button id="tMagic">試：施展魔法</button><button id="full">全螢幕</button><button id="close" class="p">完成</button></div>
+</section>
+<script type="module" src="app.js?v=4"></script>
+</body>
+</html>
