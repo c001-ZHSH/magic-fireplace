@@ -1,8 +1,8 @@
-import { createRenderer } from './render.js?v=9';
-import { Detector } from './detect.js?v=9';
-import { Presence, count } from './logic.js?v=9';
-import { W, H } from './layout.js?v=9';
-const VERSION = '9'; // 改版時和 sw.js、index.html 的數字一起加 1
+import { createRenderer } from './render.js?v=12';
+import { Detector } from './detect.js?v=12';
+import { Presence, count } from './logic.js?v=12';
+import { W, H } from './layout.js?v=12';
+const VERSION = '12'; // 改版時和 sw.js、index.html 的數字一起加 1
 const $ = id => document.getElementById(id), KEY = 'magic-fireplace';
 const cfg = { threshold: .12, linger: 10, magicFor: 10, camera: '', camRotate: '0', rotate: '0' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch { }

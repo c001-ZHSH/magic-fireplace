@@ -1,5 +1,5 @@
 // 貓頭鷹和魔法帽的行為：決定每一刻要播哪一格。影格在 assets/chars.webp，位置在 layout.js。
-import { EYES } from './layout.js?v=9';
+import { EYES } from './layout.js?v=12';
 const rr = (a, b) => a + Math.random() * (b - a), cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 影格：A／B 站在原位／左邊（0–8 頭由左轉到右，9–13 閉眼）；W 0–6 跳到左邊，7–14 原地拍翅一圈
 const HOP = [0, 1, 2, 3, 4, 5, 6], CYCLE = [7, 8, 9, 10, 11, 12, 13, 14];
