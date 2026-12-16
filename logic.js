@@ -20,7 +20,7 @@ export const count = h => h.fingers + (h.thumb ? 1 : 0);
 export const isSpell = hands => { const n = hands.map(count); return n.includes(3) && n.includes(4); };
 
 export class Presence {
-  constructor({ threshold = .12, linger = 10 } = {}) { this.threshold = threshold; this.linger = linger; this.near = false; this.magic = false; this.lastSeen = -1e9; this.hits = 0; this.votes = []; this.lastVote = -1e9; this.armed = true; this.bursts = 0; }
+  constructor({ threshold = .12, linger = 10, magicFor = 10 } = {}) { this.magicFor = magicFor; this.magicStart = -1e9; this.threshold = threshold; this.linger = linger; this.near = false; this.magic = false; this.lastSeen = -1e9; this.hits = 0; this.votes = []; this.lastVote = -1e9; this.armed = true; this.bursts = 0; }
   seen(t) { this.lastSeen = t; this.near = true; }
   /** area：畫面中最大的人佔畫面的比例（0 = 沒有人） */
   person(area, t) {
@@ -35,9 +35,11 @@ export class Presence {
     const good = this.votes.filter(v => v.ok), n = good.length; this.spell = ok;
     if (ok) {
       if (t - this.lastVote > Math.max(2, pace * 1.8)) this.armed = true; this.lastVote = t; // 放下手再比一次，可以再施展
-      if (this.armed && (slow || (n >= 3 && t - good[0].t >= .35))) { this.cast(t); this.armed = false; }
+      if (this.armed && !this.magic && (slow || (n >= 3 && t - good[0].t >= .35))) { this.cast(t); this.armed = false; }
     }
   }
-  cast(t) { this.seen(t); this.magic = true; this.bursts++; this.votes = []; }
-  tick(t) { if (this.near && t - this.lastSeen > this.linger) { this.near = this.magic = false; this.hits = 0; this.votes = []; this.armed = true; } }
+  cast(t) { this.seen(t); this.magic = true; this.magicStart = t; this.bursts++; this.votes = []; }
+  tick(t) {
+    if (this.magic && t - this.magicStart > this.magicFor) { this.magic = false; this.votes = []; } // 時間到就收掉，放下手再比一次可以再施展
+    if (this.near && t - this.lastSeen > this.linger) { this.near = this.magic = false; this.hits = 0; this.votes = []; this.armed = true; } }
 }

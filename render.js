@@ -1,24 +1,32 @@
 // WebGL 繪圖：場景光影＋火焰（一個 shader），以及粒子／蠟燭／信件（一批小圖）
-import { W, H, WREATH, BULBS, CANDLES, EYES, SCALE } from './layout.js?v=5';
+import { createOwl, createHat } from './chars.js?v=6';
+import { W, H, WREATH, BULBS, CANDLES, EYES, CHARS, SCALE } from './layout.js?v=6';
 const TAU = Math.PI * 2, rr = (a, b) => a + Math.random() * (b - a), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const VS = `attribute vec2 q;varying vec2 p;void main(){p=vec2(q.x*.5+.5,.5-q.y*.5)*vec2(${W}.,${H}.);gl_Position=vec4(q,0.,1.);}`;
 const FN = 128, FC = 12, FR = 11; // 火焰影格：張數、欄、列
-const FS = `precision highp float;varying vec2 p;uniform sampler2D uBase,uFireT,uBulbT,uW,uMask,uFl;uniform float uT,uFire,uMagic,uCandle,uFlash;uniform vec2 uLR;uniform vec3 uB0,uB1,uB2;
+// 場景與角色共用的打光：b/f/l 是燭光、爐火、燈串三張光照圖
+const LIGHT = `uniform float uMagic,uCandle,uFlash;uniform vec2 uLR;uniform vec3 uB0,uB1,uB2;vec3 sq(vec3 c){return c*c;}
+vec3 lit(vec3 b,vec3 f,vec3 l,vec3 w){vec3 fc=mix(vec3(1.,.42,.13),vec3(.04,.85,.2),uMagic);
+ vec3 col=sq(b)*${SCALE.base}*uCandle+sq(f)*${SCALE.fire}*fc*(mix(uLR.y,uLR.x,w.b)+uFlash*1.2);
+ vec3 bl=sq(l)*${SCALE.bulbs}*(uB0*w.r+uB1*w.g+uB2*max(0.,1.-w.r-w.g));return col+bl/(1.+.45*max(bl.r,max(bl.g,bl.b)));} // 亮部壓縮但保留顏色
+vec3 tone(vec3 c){c*=.9;c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);return pow(c,vec3(.4545));}`;
+const FS = `precision highp float;varying vec2 p;uniform sampler2D uBase,uFireT,uBulbT,uW,uMask,uFl;uniform float uT,uFire;${LIGHT}
 // 火焰是事先算好的 3D 流體模擬連續影格（灰階），顏色在這裡上
 float cell(vec2 q,float k){k=mod(k,${FN}.);vec2 c=vec2(mod(k,${FC}.),floor(k/${FC}.+.001));return texture2D(uFl,(c+clamp(q,.012,.988))/vec2(${FC}.,${FR}.)).r;}
 float fr(vec2 q,float t){if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 0.;float k=floor(t);return mix(cell(q,k),cell(q,k+1.),t-k);}
 vec3 flame(){vec2 S=mix(vec2(600.,430.),vec2(800.,690.),uFire);S.y*=1.+.08*uMagic;vec2 q=vec2((p.x-540.)/S.x+.5,(p.y-1640.)/S.y+.955);
  float a=fr(q,uT*27.),b=fr(vec2(1.-q.x*1.06+.03,(q.y-.955)*mix(1.5,1.2,uFire)+.955),uT*23.04+47.);float t=(a+b*.55)*mix(.95,1.2,uFire);t=t*t*(1.6-.5*t);
  float c=pow(t,.85),h=smoothstep(.3,1.15,t);return mix(vec3(2.3,.56,.06)*c+vec3(.9,1.15,.32)*h,vec3(.02,1.25,.17)*c+vec3(.75,.95,.6)*h,uMagic)*1.25;}
-vec3 sq(vec3 c){return c*c;}
-void main(){vec2 uv=p/vec2(${W}.,${H}.);vec3 w=texture2D(uW,uv).rgb;
- vec3 fc=mix(vec3(1.,.42,.13),vec3(.04,.85,.2),uMagic);
- vec3 col=sq(texture2D(uBase,uv).rgb)*${SCALE.base}*uCandle;
- col+=sq(texture2D(uFireT,uv).rgb)*${SCALE.fire}*fc*(mix(uLR.y,uLR.x,w.b)+uFlash*1.2);
- vec3 bl=sq(texture2D(uBulbT,uv).rgb)*${SCALE.bulbs}*(uB0*w.r+uB1*w.g+uB2*max(0.,1.-w.r-w.g));col+=bl/(1.+.45*max(bl.r,max(bl.g,bl.b))); // 亮部壓縮但保留顏色
+void main(){vec2 uv=p/vec2(${W}.,${H}.);
+ vec3 col=lit(texture2D(uBase,uv).rgb,texture2D(uFireT,uv).rgb,texture2D(uBulbT,uv).rgb,texture2D(uW,uv).rgb);
  float m=texture2D(uMask,uv).r;if(m>.01)col+=flame()*m*(.06+.94*smoothstep(1668.,1622.,p.y));
- col*=.9;col=clamp((col*(2.51*col+.03))/(col*(2.43*col+.59)+.14),0.,1.);
- gl_FragColor=vec4(pow(col,vec3(.4545)),1.);}`;
+ gl_FragColor=vec4(tone(col),1.);}`;
+// 角色（貓頭鷹、魔法帽）：每格都是整塊算好的小圖，邊緣淡出接回場景。uA、uA2 是前後兩格，uK 是混合比例
+const CV = `attribute vec2 q;varying vec2 v;uniform vec4 uR;void main(){v=q*uR.zw;vec2 s=uR.xy+v;gl_Position=vec4(s.x/${W / 2}.-1.,1.-s.y/${H / 2}.,0.,1.);}`;
+const CF = `precision highp float;varying vec2 v;uniform sampler2D uAt,uW;uniform vec4 uR;uniform vec2 uA,uA2;uniform float uK;${LIGHT}
+vec3 at(vec2 a,float l){return texture2D(uAt,(a+clamp(v,vec2(1.),uR.zw-1.)+vec2(0.,660.*l))/vec2(4096.,2048.)).rgb;}
+vec3 two(float l){vec3 c=at(uA,l);return uK>.01?mix(c,at(uA2,l),uK):c;}
+void main(){vec2 e=min(v,uR.zw-v);float a=smoothstep(0.,8.,min(e.x,e.y));gl_FragColor=vec4(tone(lit(two(0.),two(1.),two(2.),texture2D(uW,(uR.xy+v)/vec2(${W}.,${H}.)).rgb))*a,a);}`;
 const SV = `attribute vec2 a;attribute vec2 u;attribute vec4 c;varying vec2 v;varying vec4 k;void main(){v=u;k=c;gl_Position=vec4(a.x/${W / 2}.-1.,1.-a.y/${H / 2}.,0.,1.);}`;
 const SF = `precision mediump float;varying vec2 v;varying vec4 k;uniform sampler2D t;void main(){vec4 x=texture2D(t,v);gl_FragColor=vec4(x.rgb*k.rgb,x.a*k.a);}`;
 const MAXQ = 3600;
@@ -41,13 +49,15 @@ const PAL = [[1, .07, .04], [1, .5, .05], [.07, 1, .14], [.08, .28, 1], [.85, .1
 export async function createRenderer(canvas) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('這個瀏覽器不支援 WebGL');
   const load = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
-  const [spr_, ...maps] = await Promise.all(['sprites', 'base', 'fire', 'bulbs', 'weights', 'mask', 'flame'].map(n => load(`assets/${n}.webp`)));
+  const imgs = await Promise.all(['sprites', 'base', 'fire', 'bulbs', 'weights', 'mask', 'flame', 'chars'].map(n => load(`assets/${n}.webp`))), spr_ = imgs[0], maps = imgs.slice(1, 7), chars_ = imgs[7];
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); } gl.linkProgram(p); const o = { p }; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; o[k] = gl.getUniformLocation(p, k); } return o; };
-  const P = prog(VS, FS), S = prog(SV, SF);
+  const P = prog(VS, FS), S = prog(SV, SF), C = prog(CV, CF);
   const tx = (unit, up, wrap = gl.CLAMP_TO_EDGE) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); up(); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // 最後兩張（遮罩、火焰）只有灰階，省記憶體
   maps.forEach((m, i) => tx(i, () => { const f = i > 3 ? gl.LUMINANCE : gl.RGB; gl.texImage2D(gl.TEXTURE_2D, 0, f, f, gl.UNSIGNED_BYTE, m); }));
   tx(6, () => { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas(spr_)); });
+  tx(7, () => { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); let m = chars_; if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) { m = document.createElement('canvas'); m.width = 2048; m.height = 1024; m.getContext('2d').drawImage(chars_, 0, 0, 2048, 1024); } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); });
+  const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const vb = gl.createBuffer(), ib = gl.createBuffer(), V = new Float32Array(MAXQ * 32), ix = new Uint16Array(MAXQ * 6); for (let i = 0; i < MAXQ; i++) ix.set([0, 1, 2, 2, 1, 3].map(k => i * 4 + k), i * 6);
   gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, V.byteLength, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
@@ -65,7 +75,8 @@ export async function createRenderer(canvas) {
   const floaters = [[96, 350, 1], [226, 96, .78], [44, 600, .7], [984, 330, 1], [862, 90, .78], [1036, 590, .7], [330, 700, .55], [760, 716, .6]].map(([x, y, s], i) => ({ x, y, s, ph: i * 1.7 }));
   const embers = Array.from({ length: 34 }, () => ({ x: rr(350, 735), y: rr(1612, 1672), s: rr(8, 20), ph: rr(0, 9) }));
   let lrx = 1, lry = 1, lr0 = 1, lr1 = 1, parts = [], digits = [], letters = [], fire = .0, magic = 0, flash = 0, T = 0, burstT = -99, emit = 0, letterT = 0;
-  const R = { quality: 1, debug: () => ({ fire, magic, parts: parts.length, digits: digits.length, letters: letters.length, quality: R.quality, w: canvas.width, h: canvas.height }) };
+  const owl = createOwl(), hat = createHat();
+  const R = { quality: 1, debug: () => ({ owl: owl.debug(), hat: hat.debug(), fire, magic, parts: parts.length, digits: digits.length, letters: letters.length, quality: R.quality, w: canvas.width, h: canvas.height }) };
   const add = o => { if (parts.length < 1300 * R.quality) parts.push(o); };
   R.burst = () => { burstT = T; flash = 1; letterT = .5; digits = num.map(([tx, ty]) => ({ tx, ty, x: 540 + rr(-90, 90), y: 1500 + rr(-60, 60), d: rr(1.5, 2.9), vx: rr(-300, 300), vy: rr(-1100, -500), ph: rr(0, 9), on: false })); for (let i = 0; i < 160 * R.quality; i++) { const t = rr(-Math.PI, 0), v = rr(200, 900); add({ k: 6, x: 540 + rr(-120, 120), y: 1560, vx: Math.cos(t) * v, vy: Math.sin(t) * v, g: 260, dr: 1.2, life: rr(.9, 2.4), t: 0, s: rr(3, 8), c: Math.random() < .6 ? [.35, 1, .5] : [1, .85, .4] }); } };
   R.resize = (w, h) => { canvas.width = Math.round(w * R.quality); canvas.height = Math.round(h * R.quality); };
@@ -89,7 +100,11 @@ export async function createRenderer(canvas) {
     const cf = (x, y, s, ph) => { const f = 1 + .08 * Math.sin(T * 11 + ph) + .05 * Math.sin(T * 23 + ph * 3), sw = Math.sin(T * 2.3 + ph) * .07; spr(0, x, y, 74 * s * f, 74 * s * f, 0, .75, .4, .13, 0); spr(3, x + sw * 18, y, 17 * s, 25 * s * f, sw, 1, 1, 1, .25); };
     for (const f of floaters) { const y = f.y + Math.sin(T * .7 + f.ph) * mix(9, 24, magic), x = f.x + Math.sin(T * .43 + f.ph * 2) * 5; spr(2, x, y, 62 * f.s, 62 * f.s, Math.sin(T * .5 + f.ph) * .025, 1, 1, 1, 1); cf(x, y - 74 * f.s, f.s * .95, f.ph); }
     CANDLES.forEach(([x, y], i) => cf(x, y, .95, i * 2.3));
-    if (magic > .02) for (const [x, y] of EYES) spr(0, x, y, 40, 40, 0, magic * .8, magic * .46, .03, 0);
+    // 貓頭鷹與魔法帽
+    const ow = owl.step(dt, st, bt), ht = hat.step(dt, st);
+    if (magic > .02 && !ow.closed) for (const [x, y] of ow.eyes) spr(0, x, y, 40, 40, 0, magic * .8, magic * .46, .03, 0);
+    if (ow.flap && Math.random() < dt * 40 * Q) add({ k: Math.random() < .3 ? 1 : 6, x: ow.x + rr(-125, 125), y: rr(660, 790), vx: rr(-50, 50), vy: rr(-30, 70), g: 60, dr: 1, life: rr(.5, 1.3), t: 0, s: rr(2, 7), c: st.magic ? [1, .85, .45] : [.8, .75, .65], ph: rr(0, 9) });
+    if (ht.on && Math.random() < dt * 26 * Q) add({ k: Math.random() < .5 ? 1 : 6, x: 262 + rr(-70, 75), y: rr(585, 720), vx: rr(-40, 40), vy: rr(-110, -20), g: 30, dr: .8, life: rr(.6, 1.5), t: 0, s: rr(3, 11), c: Math.random() < .5 ? [.75, .5, 1] : [1, .85, .45], ph: rr(0, 9) });
     // 火星
     emit += dt * mix(5, 46, cl(fire)) * Q * (1 + st.motion * 2); while (emit > 1) { emit--; add({ k: 6, x: 540 + rr(-150, 150) * mix(.6, 1, fire), y: rr(1500, 1640), vx: rr(-30, 30), vy: rr(-330, -120) * mix(.6, 1.25, fire), g: -40, dr: .35, wob: rr(20, 90), life: rr(.9, 2.6) * mix(.6, 1.2, fire), t: 0, s: rr(1.8, 4.6), c: magic > .5 ? (Math.random() < .5 ? [.4, 1, .55] : [1, .9, .5]) : [1, rr(.4, .7), .14], ph: rr(0, 9) }); }
     if (st.magic) {
@@ -108,9 +123,13 @@ export async function createRenderer(canvas) {
     for (const l of letters) { l.t += dt; l.a += (Math.sin(l.t * 1.9 + l.w) * .9 + l.w * .2) * dt; l.x += Math.cos(l.a) * l.v * dt * .75; l.y += Math.sin(l.a) * l.v * dt; l.rot += l.vr * dt; const ox = l.x - WREATH.x, near = cl(1 - Math.hypot(ox, (l.y - WREATH.y) * .8) / 400); l.x += (ox < 0 ? -1 : 1) * near * 1500 * dt; /* 避開花圈中的數字 */ const z = mix(18, 78, cl(l.t / 1.3)) * l.big, fp = Math.cos(l.t * l.fl), lt = .62 + .38 * Math.abs(fp); spr(0, l.x, l.y, z * 2, z * 2, 0, .22, .17, .06, 0); spr(fp > 0 ? 4 : 7, l.x, l.y, z, z * Math.max(.06, Math.abs(fp)), l.rot, lt, lt * .97, lt * .88, 1); if (Math.random() < dt * 22 * Q) add({ k: 6, x: l.x, y: l.y, vx: rr(-30, 30), vy: rr(0, 60), g: 60, dr: 1, life: rr(.4, 1.1), t: 0, s: rr(2, 5), c: [1, .8, .35] }); }
     letters = letters.filter(l => l.t < 7 && l.y > -150 && l.x > -160 && l.x < W + 160);
 
-    gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); for (let i = 0; i < 3; i++) i ? gl.disableVertexAttribArray(i) : gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(P.p, 'q'), 2, gl.FLOAT, false, 0, 0);
-    ['uBase', 'uFireT', 'uBulbT', 'uW', 'uMask', 'uFl'].forEach((k, i) => gl.uniform1i(P[k], i)); const I = mix(.13, 1.35, cl(fire, 0, 1.1)) * fl; gl.uniform1f(P.uT, tw); gl.uniform1f(P.uFire, cl(fire)); gl.uniform1f(P.uMagic, magic); gl.uniform1f(P.uCandle, .82 + .03 * Math.sin(T * 7)); gl.uniform1f(P.uFlash, flash); gl.uniform2f(P.uLR, lrx * I, lry * I); gl.uniform3f(P.uB0, ...grp[0]); gl.uniform3f(P.uB1, ...grp[1]); gl.uniform3f(P.uB2, ...grp[2]); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(S.p); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, V.subarray(0, nq * 32)); for (const [k, n, o] of [['a', 2, 0], ['u', 2, 8], ['c', 4, 16]]) { const l = gl.getAttribLocation(S.p, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); } gl.uniform1i(S.t, 6); gl.drawElements(gl.TRIANGLES, nq * 6, gl.UNSIGNED_SHORT, 0);
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); const lights = (P, I) => { gl.uniform1f(P.uMagic, magic); gl.uniform1f(P.uCandle, .82 + .03 * Math.sin(T * 7)); gl.uniform1f(P.uFlash, flash); gl.uniform2f(P.uLR, lrx * I, lry * I); gl.uniform3f(P.uB0, ...grp[0]); gl.uniform3f(P.uB1, ...grp[1]); gl.uniform3f(P.uB2, ...grp[2]); };
+    gl.useProgram(P.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); for (let i = 0; i < 3; i++) i ? gl.disableVertexAttribArray(i) : gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(P.p, 'q'), 2, gl.FLOAT, false, 0, 0);
+    ['uBase', 'uFireT', 'uBulbT', 'uW', 'uMask', 'uFl'].forEach((k, i) => gl.uniform1i(P[k], i)); const I = mix(.13, 1.35, cl(fire, 0, 1.1)) * fl; gl.uniform1f(P.uT, tw); gl.uniform1f(P.uFire, cl(fire)); lights(P, I); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(C.p); gl.bindBuffer(gl.ARRAY_BUFFER, cb); const cq = gl.getAttribLocation(C.p, 'q'); for (let i = 0; i < 3; i++) if (i !== cq) gl.disableVertexAttribArray(i); gl.enableVertexAttribArray(cq); gl.vertexAttribPointer(cq, 2, gl.FLOAT, false, 0, 0); gl.uniform1i(C.uAt, 7); gl.uniform1i(C.uW, 3); lights(C, I);
+    for (const [k, i, j, f] of [ow.cell, ht.cell]) { const c = CHARS[k]; gl.uniform4f(C.uR, c.xs ? c.xs[i] : c.x, c.y, c.w, c.h); gl.uniform2f(C.uA, c.ax + i * c.w, c.ay); gl.uniform2f(C.uA2, c.ax + j * c.w, c.ay); gl.uniform1f(C.uK, f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.useProgram(S.p); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, V.subarray(0, nq * 32)); for (const [k, n, o] of [['a', 2, 0], ['u', 2, 8], ['c', 4, 16]]) { const l = gl.getAttribLocation(S.p, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); } gl.uniform1i(S.t, 6); gl.drawElements(gl.TRIANGLES, nq * 6, gl.UNSIGNED_SHORT, 0);
   };
   return R;
 }
