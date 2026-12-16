@@ -26,16 +26,16 @@ export class Presence {
   person(area, t) {
     if (area >= this.threshold * (this.near ? .7 : 1)) { this.hits++; if (this.near || this.hits >= 2) this.seen(t); } else this.hits = 0;
   }
-  /** pace：這台機器辨識一次要幾秒 */
+  /** pace：這台機器兩次辨識結果隔幾秒 */
   hands(hands, t, pace = 0) {
     if (hands.length && this.near) this.seen(t);
-    // 依機器的辨識速度調整：快的機器3 秒內要讀對 3 次以免誤觸（允許中間閃動），慢的機器（一次超過 0.6 秒）讀到一次就算
-    const slow = pace > .6, span = slow ? pace * 3 : 3, ok = isSpell(hands);
+    // 依機器的辨識速度調整：快的機器 3 秒內要讀對 3 次以免誤觸（允許中間閃動），中等的（隔 0.3 秒以上）2 次，慢的（隔 0.6 秒以上）讀到一次就算
+    const slow = pace > .6, need = pace > .3 ? 2 : 3, span = slow ? pace * 3 : 3, ok = isSpell(hands);
     this.votes = this.votes.filter(v => t - v.t < span); this.votes.push({ t, ok });
     const good = this.votes.filter(v => v.ok), n = good.length; this.spell = ok;
     if (ok) {
       if (t - this.lastVote > Math.max(2, pace * 1.8)) this.armed = true; this.lastVote = t; // 放下手再比一次，可以再施展
-      if (this.armed && !this.magic && (slow || (n >= 3 && t - good[0].t >= .35))) { this.cast(t); this.armed = false; }
+      if (this.armed && !this.magic && (slow || (n >= need && t - good[0].t >= .35))) { this.cast(t); this.armed = false; }
     }
   }
   cast(t) { this.seen(t); this.magic = true; this.magicStart = t; this.bursts++; this.votes = []; }

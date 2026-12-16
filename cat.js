@@ -34,13 +34,15 @@ export async function createCat(gl, ver) {
       if (st.magic) { attend = false; again = rr(15, 22); } else if (st.near && cur === sleep && !next && !attend && (again -= dt) < 0) attend = true;
       if (st.magic && !wasMagic) { if (next && next !== magic) next = null; go(magic, cur === look ? at(MATCH, cur.v.currentTime) : 0); } wasMagic = st.magic;
       if (!next) {
-        if (attend && cur === sleep && k >= 1) { attend = false; again = rr(18, 28); go(look); }
+        if (attend && cur === sleep && k >= 1 && !st.busy) { attend = false; again = rr(18, 28); go(look); }
         else if (cur !== sleep && (cur.v.ended || cur.v.currentTime > cur.v.duration - FADE - .05)) go(sleep);
       }
       // 換段：新影片的第一格準備好才開始淡入
       if (next && !next.starting && next.v.readyState >= 2) { if (next !== cur) { old = cur; k = 0; } cur = next; next = null; cur.last = -1; }
       if (k < 1) { k = Math.min(1, k + dt / FADE); if (k >= 1 && old) { if (old !== cur) old.v.pause(); old = null; } }
       if ((kick -= dt) < 0) { kick = 1; if (cur.v.paused && !cur.v.ended && !next) play(cur); } // 瀏覽器暫停了就再播
+      // 有人正在比手勢：貓先定住不播，把運算留給辨識
+      if (st.busy && cur === sleep && !next && k >= 1) { if (!cur.v.paused) cur.v.pause(); kick = .3; }
       up(cur); if (old && old !== cur) up(old);
       const zm = c => c === magic ? at(ZOOM, Math.max(0, c.last)) : 1;
       return cur.seen ? { za: zm(cur), zb: zm(old && old.seen ? old : cur), a: cur.tex, b: (old && old.seen ? old : cur).tex, k: old ? k * k * (3 - 2 * k) : 1 } : null;

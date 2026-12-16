@@ -1,8 +1,8 @@
-import { createRenderer } from './render.js?v=12';
-import { Detector } from './detect.js?v=12';
-import { Presence, count } from './logic.js?v=12';
-import { W, H } from './layout.js?v=12';
-const VERSION = '12'; // 改版時和 sw.js、index.html 的數字一起加 1
+import { createRenderer } from './render.js?v=13';
+import { Detector } from './detect.js?v=13';
+import { Presence, count } from './logic.js?v=13';
+import { W, H } from './layout.js?v=13';
+const VERSION = '13'; // 改版時和 sw.js、index.html 的數字一起加 1
 const $ = id => document.getElementById(id), KEY = 'magic-fireplace';
 const cfg = { threshold: .12, linger: 10, magicFor: 10, camera: '', camRotate: '0', rotate: '0' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch { }
@@ -20,10 +20,11 @@ layout(); addEventListener('resize', layout);
 // ---- 主迴圈；跑不動就自動降低解析度 ----
 let last = now(), bursts = 0, slow = 0, fast = 0, motion = 0, prevBox = null, look = 0, acc = 0, fps = 0;
 function tick() {
-  const t = now(), raw = t - last; last = t; presence.tick(t); fps += (1 / Math.max(raw, .001) - fps) * .05;
+  // 有人靠近、還沒施法，而這台機器辨識得慢：畫面最多每秒 30 格，把運算留給辨識
+  const t = now(), raw = t - last, lean = presence.near && !presence.magic && det.pace > .2; if (lean && raw < .028) return void requestAnimationFrame(tick); last = t; presence.tick(t); fps += (1 / Math.max(raw, .001) - fps) * .05;
   if (presence.bursts !== bursts) { bursts = presence.bursts; R.burst(); }
-  motion *= Math.exp(-raw * 1.5); R.frame(Math.min(raw, .1), { near: presence.near, magic: presence.magic, motion, look });
-  if (raw < 2) { acc = acc * .97 + raw * .03; if (t > 6 && acc > .034) { if ((slow += Math.max(1, raw * 30)) > 90 && R.quality > .45) { R.quality = Math.max(.45, R.quality * .82); slow = 0; layout(); } } else slow = 0; }
+  motion *= Math.exp(-raw * 1.5); R.frame(Math.min(raw, .1), { near: presence.near, magic: presence.magic, motion, look, busy: presence.near && !presence.magic && det.seesHands && det.pace > .2 });
+  if (raw < 2 && !(lean && raw < .04)) { acc = acc * .97 + raw * .03; if (t > 6 && acc > .034) { if ((slow += Math.max(1, raw * 30)) > 90 && R.quality > .45) { R.quality = Math.max(.45, R.quality * .82); slow = 0; layout(); } } else slow = 0; }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
