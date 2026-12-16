@@ -1,12 +1,14 @@
-import { createRenderer } from './render.js?v=14';
-import { Detector } from './detect.js?v=14';
-import { Presence, count } from './logic.js?v=14';
-import { W, H } from './layout.js?v=14';
-const VERSION = '14'; // 改版時和 sw.js、index.html 的數字一起加 1
+import { createRenderer } from './render.js?v=15';
+import { Detector } from './detect.js?v=15';
+import { Presence, count } from './logic.js?v=15';
+import { W, H } from './layout.js?v=15';
+import { Sound } from './sound.js?v=15';
+const VERSION = '15'; // 改版時和 sw.js、index.html 的數字一起加 1
 const $ = id => document.getElementById(id), KEY = 'magic-fireplace';
-const cfg = { threshold: .12, linger: 10, magicFor: 10, camera: '', camRotate: '0', rotate: '0' };
+const cfg = { threshold: .12, linger: 10, magicFor: 10, camera: '', camRotate: '0', rotate: '0', volume: 70 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch { }
 const now = () => performance.now() / 1000, presence = new Presence({ threshold: +cfg.threshold, linger: +cfg.linger, magicFor: +cfg.magicFor }), canvas = $('view');
+const sound = new Sound(VERSION, +cfg.volume);
 let R; try { R = await createRenderer(canvas); } catch (e) { $('note').textContent = '畫面無法顯示：' + e.message; throw e; }
 
 // ---- 版面：直式螢幕填滿；橫式螢幕（電腦測試）完整置中 ----
@@ -23,6 +25,7 @@ function tick() {
   // 有人靠近、還沒施法，而這台機器辨識得慢：畫面最多每秒 30 格，把運算留給辨識
   const t = now(), raw = t - last, lean = presence.near && !presence.magic && det.pace > .2; if (lean && raw < .028) return void requestAnimationFrame(tick); last = t; presence.tick(t); fps += (1 / Math.max(raw, .001) - fps) * .05;
   if (presence.bursts !== bursts) { bursts = presence.bursts; R.burst(); }
+  sound.update(presence);
   motion *= Math.exp(-raw * 1.5); R.frame(Math.min(raw, .1), { near: presence.near, magic: presence.magic, motion, look, busy: presence.near && !presence.magic && det.seesHands && det.pace > .2 });
   if (raw < 2 && !(lean && raw < .04)) { acc = acc * .97 + raw * .03; if (t > 6 && acc > .034) { if ((slow += Math.max(1, raw * 30)) > 90 && R.quality > .45) { R.quality = Math.max(.45, R.quality * .82); slow = 0; layout(); } } else slow = 0; }
   requestAnimationFrame(tick);
@@ -44,7 +47,7 @@ function preview(I) {
 }
 setInterval(() => {
   if ($('panel').hidden) return; preview(det.info); const I = det.info, left = presence.linger - (now() - presence.lastSeen), ml = presence.magicFor - (now() - presence.magicStart);
-  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}${I.hands.length && presence.spell ? '　✓ 咒語正確' : ''}\n狀態：${presence.magic ? `魔法中（剩 ${Math.max(0, ml).toFixed(0)} 秒）` : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n看手 ${I.ms.toFixed(0)} 毫秒（${I.mode || '準備中'}；測速 處理器 ${(I.cpu || 0).toFixed(0)}、顯示晶片 ${I.gpu ? I.gpu.toFixed(0) : '—'}）　·　找人 ${(I.pms || 0).toFixed(0)} 毫秒\n每秒 ${fps.toFixed(0)} 格　·　版本 ${VERSION}`;
+  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}${I.hands.length && presence.spell ? '　✓ 咒語正確' : ''}\n狀態：${presence.magic ? `魔法中（剩 ${Math.max(0, ml).toFixed(0)} 秒）` : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n看手 ${I.ms.toFixed(0)} 毫秒（${I.mode || '準備中'}；測速 處理器 ${(I.cpu || 0).toFixed(0)}、顯示晶片 ${I.gpu ? I.gpu.toFixed(0) : '—'}）　·　找人 ${(I.pms || 0).toFixed(0)} 毫秒\n每秒 ${fps.toFixed(0)} 格　·　版本 ${VERSION}\n聲音：${sound.state}`;
 }, 200);
 
 // ---- 全螢幕、保持螢幕常亮 ----
@@ -59,12 +62,13 @@ setTimeout(begin, matchMedia('(display-mode: fullscreen)').matches || new URLSea
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { } };
 async function toggle(open = $('panel').hidden) {
   $('panel').hidden = !open; document.body.classList.toggle('panel', open); if (!open) return; begin();
-  for (const k of ['threshold', 'linger', 'magicFor', 'camRotate', 'rotate']) $(k).value = cfg[k];
+  for (const k of ['threshold', 'linger', 'magicFor', 'camRotate', 'rotate', 'volume']) $(k).value = cfg[k];
   let list = []; try { list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { }
   $('camera').replaceChildren(new Option('自動選擇', ''), ...list.map((d, i) => new Option(d.label || `鏡頭 ${i + 1}`, d.deviceId))); $('camera').value = cfg.camera; if ($('camera').selectedIndex < 0) $('camera').value = '';
 }
 let hold; $('corner').onpointerdown = () => hold = setTimeout(() => toggle(true), 1500); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) $('corner').addEventListener(e, () => clearTimeout(hold)); addEventListener('contextmenu', e => e.preventDefault());
 for (const k of ['threshold', 'linger', 'magicFor']) $(k).oninput = e => { cfg[k] = presence[k] = +e.target.value; save(); };
+$('volume').oninput = e => { cfg.volume = +e.target.value; sound.setVolume(cfg.volume); save(); };
 $('camRotate').onchange = e => { cfg.camRotate = e.target.value; det.crop = null; save(); }; $('rotate').onchange = e => { cfg.rotate = e.target.value; save(); layout(); }; $('camera').onchange = e => { cfg.camera = e.target.value; save(); det.openCamera(); };
 const near = () => presence.seen(now()), cast = () => presence.cast(now());
 $('tNear').onclick = () => { near(); toggle(false); }; $('tMagic').onclick = () => { cast(); toggle(false); }; $('full').onclick = full; $('close').onclick = () => toggle(false);
@@ -76,4 +80,4 @@ if ('serviceWorker' in navigator) {
   if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
 }
-window.__mf = { presence, det, R, cfg };
+window.__mf = { presence, det, R, cfg, sound };

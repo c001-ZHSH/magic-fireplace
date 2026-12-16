@@ -32,11 +32,12 @@ body.run{cursor:none}body.panel{cursor:auto}
   <label>靠近門檻 <input id="threshold" type="range" min="0.03" max="0.5" step="0.01"></label>
   <label>離開後延續秒數 <input id="linger" type="range" min="3" max="30" step="1"></label>
   <label>魔法持續秒數 <input id="magicFor" type="range" min="5" max="30" step="1"></label>
+  <label>音量（最左邊＝關閉） <input id="volume" type="range" min="0" max="100" step="5"></label>
   <label>鏡頭 <select id="camera"></select></label>
   <label>鏡頭畫面旋轉 <select id="camRotate"><option value="0">不旋轉<option value="90">90°<option value="180">180°<option value="270">270°</select></label>
   <label>壁爐畫面旋轉 <select id="rotate"><option value="0">不旋轉<option value="90">90°<option value="180">180°<option value="270">270°</select></label>
   <div id="btns"><button id="tNear">試：有人靠近</button><button id="tMagic">試：施展魔法</button><button id="full">全螢幕</button><button id="close" class="p">完成</button></div>
 </section>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>

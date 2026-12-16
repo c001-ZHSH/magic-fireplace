@@ -1,7 +1,7 @@
 // WebGL 繪圖：場景光影＋火焰（一個 shader），以及粒子／蠟燭／信件（一批小圖）
-import { createOwl, createHat } from './chars.js?v=14';
-import { createCat } from './cat.js?v=14';
-import { W, H, WREATH, BULBS, CANDLES, EYES, CHARS, SCALE } from './layout.js?v=14';
+import { createOwl, createHat } from './chars.js?v=15';
+import { createCat } from './cat.js?v=15';
+import { W, H, WREATH, BULBS, CANDLES, EYES, CHARS, SCALE } from './layout.js?v=15';
 const TAU = Math.PI * 2, rr = (a, b) => a + Math.random() * (b - a), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const VS = `attribute vec2 q;varying vec2 p;void main(){p=vec2(q.x*.5+.5,.5-q.y*.5)*vec2(${W}.,${H}.);gl_Position=vec4(q,0.,1.);}`;
 const FN = 128, FC = 12, FR = 11; // 火焰影格：張數、欄、列
@@ -91,7 +91,7 @@ export async function createRenderer(canvas) {
   const floaters = [[96, 350, 1], [226, 96, .78], [44, 600, .7], [984, 330, 1], [862, 90, .78], [1036, 590, .7], [330, 700, .55], [760, 716, .6]].map(([x, y, s], i) => ({ x, y, s, ph: i * 1.7 }));
   const embers = Array.from({ length: 34 }, () => ({ x: rr(350, 735), y: rr(1612, 1672), s: rr(8, 20), ph: rr(0, 9) }));
   let lrx = 1, lry = 1, lr0 = 1, lr1 = 1, parts = [], digits = [], letters = [], fire = .0, magic = 0, flash = 0, T = 0, burstT = -99, emit = 0, letterT = 0;
-  const owl = createOwl(), hat = createHat(); let cat = null; createCat(gl, 14).then(c => cat = c, e => console.warn(e.message)); // 影片載不到就沒有貓，其他照常
+  const owl = createOwl(), hat = createHat(); let cat = null; createCat(gl, 15).then(c => cat = c, e => console.warn(e.message)); // 影片載不到就沒有貓，其他照常
   const R = { quality: 1, debug: () => ({ owl: owl.debug(), hat: hat.debug(), cat: cat && cat.debug(), fire, magic, parts: parts.length, digits: digits.length, letters: letters.length, quality: R.quality, w: canvas.width, h: canvas.height }) };
   const add = o => { if (parts.length < 1300 * R.quality) parts.push(o); };
   R.burst = () => { burstT = T; flash = 1; letterT = .5; digits = num.map(([tx, ty]) => ({ tx, ty, x: 540 + rr(-90, 90), y: 1500 + rr(-60, 60), d: rr(1.5, 2.9), vx: rr(-300, 300), vy: rr(-1100, -500), ph: rr(0, 9), on: false })); for (let i = 0; i < 160 * R.quality; i++) { const t = rr(-Math.PI, 0), v = rr(200, 900); add({ k: 6, x: 540 + rr(-120, 120), y: 1560, vx: Math.cos(t) * v, vy: Math.sin(t) * v, g: 260, dr: 1.2, life: rr(.9, 2.4), t: 0, s: rr(3, 8), c: Math.random() < .6 ? [.35, 1, .5] : [1, .85, .4] }); } };
