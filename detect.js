@@ -1,5 +1,5 @@
 // 鏡頭管理與辨識排程
-import { readHand } from './logic.js?v=4';
+import { readHand } from './logic.js?v=5';
 export class Detector {
   constructor(presence, cfg, onStatus, version) { Object.assign(this, { presence, cfg, onStatus, version }); this.video = document.createElement('video'); this.video.muted = true; this.video.playsInline = true; this.video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.append(this.video); this.n = 0; this.info = { area: 0, people: [], hands: [], ms: 0, w: 0, h: 0 }; this.crop = null; this.lastPerson = -1e9; this.startWorker(); this.openCamera(); setInterval(() => this.watch(), 3000); this.loop(); }
   startWorker() {
@@ -30,7 +30,7 @@ export class Detector {
     if (d.type === 'error') { this.workError = '辨識功能發生問題：' + d.message; this.ready = false; this.sent = performance.now(); return this.status(); }
     const now = performance.now() / 1000, I = this.info; I.ms = d.ms; I.w = d.w; I.h = d.h;
     if (d.people) { I.people = d.people; const p = d.people.reduce((a, b) => !a || b.w * b.h > a.w * a.h ? b : a, null); I.area = p ? p.w * p.h / (d.w * d.h) : 0; this.presence.person(I.area, now); this.aim(p, d.w, d.h); }
-    if (d.hands) { I.hands = d.hands.map(h => ({ pts: h.pts, ...readHand(h.world) })); this.presence.hands(I.hands, now); } else if (!this.presence.near) I.hands = [];
+    if (d.hands) { I.hands = d.hands.map(h => ({ pts: h.pts, ...readHand(h.world) })); this.pace = this.pace ? this.pace * .6 + d.ms * .0004 : d.ms / 1000; this.presence.hands(I.hands, now, this.pace); } else if (!this.presence.near) I.hands = [];
     this.onResult?.(I);
   }
   // 只放大主角附近的畫面來看手，距離遠一點也認得出手指。人沒有明顯移動就不換位置，追蹤才穩。
@@ -47,7 +47,7 @@ export class Detector {
     try {
       const v = this.video, rot = +this.cfg.camRotate || 0; let src = v;
       if (rot) { const c = this.rc ||= document.createElement('canvas'), sw = rot % 180 ? v.videoHeight : v.videoWidth, sh = rot % 180 ? v.videoWidth : v.videoHeight; if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, sw / 2, sh / 2); g.rotate(rot * Math.PI / 180); g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2); src = c; }
-      const bmp = await createImageBitmap(src), person = !near || !this.crop || now - this.lastPerson > 600; if (person) this.lastPerson = now;
+      const bmp = await createImageBitmap(src), person = !near || !this.crop || now - this.lastPerson > Math.min(4000, Math.max(600, (this.pace || 0) * 4000)); /* 慢的機器把力氣留給看手 */ if (person) this.lastPerson = now;
       this.worker.postMessage({ type: 'frame', bmp, person, crop: near ? this.crop : null, t: now }, [bmp]);
     } catch { this.busy = false; }
   }

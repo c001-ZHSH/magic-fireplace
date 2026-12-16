@@ -26,11 +26,17 @@ export class Presence {
   person(area, t) {
     if (area >= this.threshold * (this.near ? .7 : 1)) { this.hits++; if (this.near || this.hits >= 2) this.seen(t); } else this.hits = 0;
   }
-  hands(hands, t) {
+  /** pace：這台機器辨識一次要幾秒 */
+  hands(hands, t, pace = 0) {
     if (hands.length && this.near) this.seen(t);
-    this.votes = this.votes.filter(v => t - v.t < 2); const ok = isSpell(hands); this.votes.push({ t, ok });
-    const good = this.votes.filter(v => v.ok), n = good.length, held = n ? t - good[0].t : 0; // 看維持多久，不看張數：慢的機器也能觸發
-    if (ok) { const gap = t - this.lastVote; this.lastVote = t; if (gap > 2) this.armed = true; if (this.armed && n >= 2 && held >= .35 && n >= this.votes.length * .5) { this.cast(t); this.armed = false; } else if (n < 2 && gap > 2) this.armed = true; }
+    // 依機器的辨識速度調整：快的機器3 秒內要讀對 3 次以免誤觸（允許中間閃動），慢的機器（一次超過 0.6 秒）讀到一次就算
+    const slow = pace > .6, span = slow ? pace * 3 : 3, ok = isSpell(hands);
+    this.votes = this.votes.filter(v => t - v.t < span); this.votes.push({ t, ok });
+    const good = this.votes.filter(v => v.ok), n = good.length; this.spell = ok;
+    if (ok) {
+      if (t - this.lastVote > Math.max(2, pace * 1.8)) this.armed = true; this.lastVote = t; // 放下手再比一次，可以再施展
+      if (this.armed && (slow || (n >= 3 && t - good[0].t >= .35))) { this.cast(t); this.armed = false; }
+    }
   }
   cast(t) { this.seen(t); this.magic = true; this.bursts++; this.votes = []; }
   tick(t) { if (this.near && t - this.lastSeen > this.linger) { this.near = this.magic = false; this.hits = 0; this.votes = []; this.armed = true; } }

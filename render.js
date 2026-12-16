@@ -1,5 +1,5 @@
 // WebGL 繪圖：場景光影＋火焰（一個 shader），以及粒子／蠟燭／信件（一批小圖）
-import { W, H, WREATH, BULBS, CANDLES, EYES, SCALE } from './layout.js?v=4';
+import { W, H, WREATH, BULBS, CANDLES, EYES, SCALE } from './layout.js?v=5';
 const TAU = Math.PI * 2, rr = (a, b) => a + Math.random() * (b - a), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const VS = `attribute vec2 q;varying vec2 p;void main(){p=vec2(q.x*.5+.5,.5-q.y*.5)*vec2(${W}.,${H}.);gl_Position=vec4(q,0.,1.);}`;
 const FN = 128, FC = 12, FR = 11; // 火焰影格：張數、欄、列

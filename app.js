@@ -1,8 +1,8 @@
-import { createRenderer } from './render.js?v=4';
-import { Detector } from './detect.js?v=4';
-import { Presence, count } from './logic.js?v=4';
-import { W, H } from './layout.js?v=4';
-const VERSION = '4'; // 改版時和 sw.js、index.html 的數字一起加 1
+import { createRenderer } from './render.js?v=5';
+import { Detector } from './detect.js?v=5';
+import { Presence, count } from './logic.js?v=5';
+import { W, H } from './layout.js?v=5';
+const VERSION = '5'; // 改版時和 sw.js、index.html 的數字一起加 1
 const $ = id => document.getElementById(id), KEY = 'magic-fireplace';
 const cfg = { threshold: .12, linger: 10, camera: '', camRotate: '0', rotate: '0' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch { }
@@ -18,12 +18,12 @@ function layout() {
 layout(); addEventListener('resize', layout);
 
 // ---- 主迴圈；跑不動就自動降低解析度 ----
-let last = now(), bursts = 0, slow = 0, fast = 0, motion = 0, prevBox = null, acc = 0;
+let last = now(), bursts = 0, slow = 0, fast = 0, motion = 0, prevBox = null, acc = 0, fps = 0;
 function tick() {
-  const t = now(), raw = t - last; last = t; presence.tick(t);
+  const t = now(), raw = t - last; last = t; presence.tick(t); fps += (1 / Math.max(raw, .001) - fps) * .05;
   if (presence.bursts !== bursts) { bursts = presence.bursts; R.burst(); }
-  motion *= Math.exp(-raw * 1.5); R.frame(Math.min(raw, .05), { near: presence.near, magic: presence.magic, motion });
-  if (raw < .5) { acc = acc * .97 + raw * .03; if (t > 6 && acc > .034) { if (++slow > 90 && R.quality > .45) { R.quality = Math.max(.45, R.quality * .82); slow = 0; layout(); } } else slow = 0; }
+  motion *= Math.exp(-raw * 1.5); R.frame(Math.min(raw, .1), { near: presence.near, magic: presence.magic, motion });
+  if (raw < 2) { acc = acc * .97 + raw * .03; if (t > 6 && acc > .034) { if ((slow += Math.max(1, raw * 30)) > 90 && R.quality > .45) { R.quality = Math.max(.45, R.quality * .82); slow = 0; layout(); } } else slow = 0; }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -43,7 +43,7 @@ function preview(I) {
 }
 setInterval(() => {
   if ($('panel').hidden) return; const I = det.info, left = presence.linger - (now() - presence.lastSeen);
-  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}\n狀態：${presence.magic ? '魔法中' : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n辨識一次 ${I.ms.toFixed(0)} 毫秒　·　版本 ${VERSION}`;
+  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}${I.hands.length && presence.spell ? '　✓ 咒語正確' : ''}\n狀態：${presence.magic ? '魔法中' : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n辨識一次 ${I.ms.toFixed(0)} 毫秒　·　每秒 ${fps.toFixed(0)} 格　·　版本 ${VERSION}`;
 }, 200);
 
 // ---- 全螢幕、保持螢幕常亮 ----
