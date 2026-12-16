@@ -1,8 +1,8 @@
-import { createRenderer } from './render.js?v=13';
-import { Detector } from './detect.js?v=13';
-import { Presence, count } from './logic.js?v=13';
-import { W, H } from './layout.js?v=13';
-const VERSION = '13'; // 改版時和 sw.js、index.html 的數字一起加 1
+import { createRenderer } from './render.js?v=14';
+import { Detector } from './detect.js?v=14';
+import { Presence, count } from './logic.js?v=14';
+import { W, H } from './layout.js?v=14';
+const VERSION = '14'; // 改版時和 sw.js、index.html 的數字一起加 1
 const $ = id => document.getElementById(id), KEY = 'magic-fireplace';
 const cfg = { threshold: .12, linger: 10, magicFor: 10, camera: '', camRotate: '0', rotate: '0' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch { }
@@ -35,7 +35,6 @@ function note() { $('note').textContent = camMsg && !camMsg.startsWith('辨識�
 det.onResult = I => {
   const b = I.people.reduce((a, c) => !a || c.w * c.h > a.w * a.h ? c : a, null); if (b && prevBox && b !== prevBox) motion = Math.min(1, motion + (Math.abs(b.x - prevBox.x) + Math.abs(b.w - prevBox.w)) / I.w * 3); prevBox = b;
   if (I.people.length) look = b ? Math.max(-1, Math.min(1, 1 - 2 * (b.x + b.w / 2) / I.w)) : look; // 鏡頭和人面對面，左右相反
-  if (!$('panel').hidden) preview(I);
 };
 function preview(I) {
   const c = $('cam'), g = c.getContext('2d'), v = det.video, rot = +cfg.camRotate || 0; if (!I.w) return; c.height = Math.round(640 * I.h / I.w); const k = 640 / I.w;
@@ -44,8 +43,8 @@ function preview(I) {
   g.font = '600 24px sans-serif'; for (const h of I.hands) { g.fillStyle = '#6dffa0'; for (const [x, y] of h.pts) g.fillRect(x * k - 3, y * k - 3, 6, 6); g.fillText(count(h) + ' 根', h.pts[0][0] * k, h.pts[0][1] * k + 26); }
 }
 setInterval(() => {
-  if ($('panel').hidden) return; const I = det.info, left = presence.linger - (now() - presence.lastSeen), ml = presence.magicFor - (now() - presence.magicStart);
-  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}${I.hands.length && presence.spell ? '　✓ 咒語正確' : ''}\n狀態：${presence.magic ? `魔法中（剩 ${Math.max(0, ml).toFixed(0)} 秒）` : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n辨識一次 ${I.ms.toFixed(0)} 毫秒　·　每秒 ${fps.toFixed(0)} 格　·　版本 ${VERSION}`;
+  if ($('panel').hidden) return; preview(det.info); const I = det.info, left = presence.linger - (now() - presence.lastSeen), ml = presence.magicFor - (now() - presence.magicStart);
+  $('read').textContent = (camMsg ? camMsg + '\n' : '') + `人的大小：${(I.area * 100).toFixed(0)}（門檻 ${(presence.threshold * 100).toFixed(0)}，越近數字越大）\n手指：${I.hands.length ? I.hands.map(count).join('、') : '沒看到手'}${I.hands.length && presence.spell ? '　✓ 咒語正確' : ''}\n狀態：${presence.magic ? `魔法中（剩 ${Math.max(0, ml).toFixed(0)} 秒）` : presence.near ? '有人靠近' : '平常'}${presence.near ? `，${Math.max(0, left).toFixed(0)} 秒沒看到人就恢復` : ''}\n看手 ${I.ms.toFixed(0)} 毫秒（${I.mode || '準備中'}；測速 處理器 ${(I.cpu || 0).toFixed(0)}、顯示晶片 ${I.gpu ? I.gpu.toFixed(0) : '—'}）　·　找人 ${(I.pms || 0).toFixed(0)} 毫秒\n每秒 ${fps.toFixed(0)} 格　·　版本 ${VERSION}`;
 }, 200);
 
 // ---- 全螢幕、保持螢幕常亮 ----
