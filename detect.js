@@ -1,5 +1,5 @@
 // 鏡頭管理與辨識排程
-import { readHand } from './logic.js?v=8';
+import { readHand } from './logic.js?v=9';
 export class Detector {
   constructor(presence, cfg, onStatus, version) { Object.assign(this, { presence, cfg, onStatus, version }); this.video = document.createElement('video'); this.video.muted = true; this.video.playsInline = true; this.video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.append(this.video); this.n = 0; this.info = { area: 0, people: [], hands: [], ms: 0, w: 0, h: 0 }; this.crop = null; this.lastPerson = -1e9; this.startWorker(); this.openCamera(); setInterval(() => this.watch(), 3000); this.loop(); }
   startWorker() {
